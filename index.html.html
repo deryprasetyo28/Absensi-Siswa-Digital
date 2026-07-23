@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="id" x-data="absensiApp()" x-init="initApp()">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Absensi Siswa Digital</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (Excel Import/Export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; color: black; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col md:flex-row">
+
+    <!-- Mobile Header Bar -->
+    <div class="md:hidden bg-indigo-900 text-white p-4 flex justify-between items-center no-print border-b border-indigo-800">
+        <div class="flex items-center gap-2">
+            <i data-lucide="user-check" class="w-6 h-6 text-indigo-400"></i>
+            <span class="font-bold text-lg tracking-wide">EduAbsensi</span>
+        </div>
+        <button @click="sidebarOpen = !sidebarOpen" class="p-2 text-indigo-200 hover:text-white rounded-lg focus:outline-none">
+            <i data-lucide="menu" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed md:static inset-y-0 left-0 z-50 w-64 bg-indigo-950 text-slate-300 flex flex-col transition-transform duration-300 ease-in-out md:translate-x-0 no-print shadow-xl">
+        <!-- Logo Header -->
+        <div class="p-6 flex items-center gap-3 border-b border-indigo-900/60">
+            <div class="p-2 bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-600/30">
+                <i data-lucide="user-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-white text-lg leading-tight">EduAbsensi</h1>
+                <p class="text-xs text-indigo-300 font-medium">Digital Presence System</p>
+            </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+            <button @click="activeTab = 'dashboard'; sidebarOpen = false" :class="activeTab === 'dashboard' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'hover:bg-indigo-900/50 hover:text-white'" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span>Beranda</span>
+            </button>
+            <button @click="activeTab = 'kelas'; sidebarOpen = false" :class="activeTab === 'kelas' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'hover:bg-indigo-900/50 hover:text-white'" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all">
+                <i data-lucide="school" class="w-5 h-5"></i>
+                <span>Kelola Kelas</span>
+            </button>
+            <button @click="activeTab = 'siswa'; sidebarOpen = false" :class="activeTab === 'siswa' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'hover:bg-indigo-900/50 hover:text-white'" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span>Kelola Siswa</span>
+            </button>
+            <button @click="activeTab = 'absensi'; sidebarOpen = false" :class="activeTab === 'absensi' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'hover:bg-indigo-900/50 hover:text-white'" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all">
+                <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                <span>Input Absensi</span>
+            </button>
+            <button @click="activeTab = 'laporan'; sidebarOpen = false" :class="activeTab === 'laporan' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'hover:bg-indigo-900/50 hover:text-white'" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+                <span>Laporan</span>
+            </button>
+        </nav>
+
+        <!-- Footer Info -->
+        <div class="p-4 border-t border-indigo-900/60 text-xs text-indigo-400 text-center">
+            &copy; 2026 EduAbsensi v2.1
+        </div>
+    </aside>
+
+    <!-- Overlay Mobile -->
+    <div x-show="sidebarOpen" @click="sidebarOpen = false" class="fixed inset-0 bg-black/50 z-40 md:hidden no-print" x-cloak></div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8">
+        
+        <!-- Top Realtime Clock & Date Header -->
+        <header class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 no-print">
+            <div>
+                <h2 class="text-xl font-bold text-slate-800" x-text="getTabTitle()"></h2>
+                <p class="text-xs text-slate-500 mt-0.5">Sistem Pengelolaan Absensi Siswa Terpadu</p>
+            </div>
+            <div class="flex items-center gap-3 bg-indigo-50/80 border border-indigo-100 px-4 py-2.5 rounded-xl text-indigo-900">
+                <i data-lucide="clock" class="w-5 h-5 text-indigo-600"></i>
+                <div class="text-right sm:text-left">
+                    <div class="font-bold text-sm leading-tight" x-text="currentTime"></div>
+                    <div class="text-[11px] text-indigo-600/80 font-medium" x-text="currentDate"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ================= PAGE 1: BERANDA ================= -->
+        <section x-show="activeTab === 'dashboard'" x-cloak class="space-y-6">
+            <!-- Stats Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                    <div class="p-3.5 bg-blue-100 text-blue-600 rounded-xl">
+                        <i data-lucide="school" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Kelas</p>
+                        <h3 class="text-2xl font-black text-slate-800" x-text="classes.length"></h3>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                    <div class="p-3.5 bg-indigo-100 text-indigo-600 rounded-xl">
+                        <i data-lucide="users" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Siswa</p>
+                        <h3 class="text-2xl font-black text-slate-800" x-text="students.length"></h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5" x-text="getGenderStatsText()"></p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                    <div class="p-3.5 bg-emerald-100 text-emerald-600 rounded-xl">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Hadir Hari Ini</p>
+                        <h3 class="text-2xl font-black text-slate-800" x-text="todayStats.hadir"></h3>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                    <div class="p-3.5 bg-amber-100 text-amber-600 rounded-xl">
+                        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sakit / Izin</p>
+                        <h3 class="text-2xl font-black text-slate-800" x-text="todayStats.sakit + todayStats.izin"></h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Chart 1: Donut Absensi Hari Ini -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 lg:col-span-1">
+                    <h3 class="font-bold text-slate-800 text-base mb-4 flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-5 h-5 text-indigo-600"></i>
+                        Persentase Hari Ini
+                    </h3>
+                    <div class="relative flex justify-center items-center h-64">
+                        <canvas id="todayAttendanceChart"></canvas>
+                    </div>
+                </div>
+                <!-- Chart 2: Bar Chart Tren -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 lg:col-span-2">
+                    <h3 class="font-bold text-slate-800 text-base mb-4 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600"></i>
+                        Rekap Absensi Per Kelas Hari Ini
+                    </h3>
+                    <div class="relative h-64">
+                        <canvas id="classAttendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 2: KELOLA KELAS ================= -->
+        <section x-show="activeTab === 'kelas'" x-cloak class="space-y-6">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-bold text-slate-800">Daftar Kelas</h3>
+                <button @click="openModalClass()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm flex items-center gap-2 shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Tambah Kelas
+                </button>
+            </div>
+
+            <!-- Table Kelas -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead class="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-4 pl-6">No</th>
+                                <th class="p-4">Nama Kelas</th>
+                                <th class="p-4">Wali Kelas</th>
+                                <th class="p-4">Jumlah Siswa</th>
+                                <th class="p-4 pr-6 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template x-for="(k, idx) in classes" :key="k.id">
+                                <tr class="hover:bg-slate-50/80 transition">
+                                    <td class="p-4 pl-6 font-medium text-slate-400" x-text="idx + 1"></td>
+                                    <td class="p-4 font-semibold text-slate-800" x-text="k.nama"></td>
+                                    <td class="p-4" x-text="k.wali || '-'"></td>
+                                    <td class="p-4">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700" x-text="getStudentCountByClass(k.nama) + ' Siswa'"></span>
+                                    </td>
+                                    <td class="p-4 pr-6 text-right space-x-2">
+                                        <button @click="openModalClass(k)" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                                        <button @click="deleteClass(k.id)" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="classes.length === 0">
+                                <td colspan="5" class="p-8 text-center text-slate-400">Belum ada data kelas.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 3: KELOLA SISWA ================= -->
+        <section x-show="activeTab === 'siswa'" x-cloak class="space-y-6">
+            <!-- Filter & Action Bar -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center">
+                <div class="flex flex-1 gap-3 max-w-md">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" x-model="searchStudent" placeholder="Cari nama, NIPD, NISN..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <select x-model="filterClassStudent" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">Semua Kelas</option>
+                        <template x-for="k in classes" :key="k.id">
+                            <option :value="k.nama" x-text="k.nama"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <button @click="modalImportOpen = true" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-medium text-sm flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Import Excel
+                    </button>
+                    <button @click="openModalStudent()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-medium text-sm flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Siswa
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Siswa -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead class="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-4 pl-6">No</th>
+                                <th class="p-4">NIPD</th>
+                                <th class="p-4">NISN</th>
+                                <th class="p-4">Nama Siswa</th>
+                                <th class="p-4 text-center">JK</th>
+                                <th class="p-4">Kelas</th>
+                                <th class="p-4">Kelas Asal</th>
+                                <th class="p-4 pr-6 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template x-for="(s, idx) in filteredStudents" :key="s.id">
+                                <tr class="hover:bg-slate-50/80 transition">
+                                    <td class="p-4 pl-6 font-medium text-slate-400" x-text="idx + 1"></td>
+                                    <td class="p-4 font-mono text-slate-600 text-xs" x-text="s.nipd"></td>
+                                    <td class="p-4 font-mono text-slate-600 text-xs" x-text="s.nisn"></td>
+                                    <td class="p-4 font-semibold text-slate-800" x-text="s.nama"></td>
+                                    <td class="p-4 text-center">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold"
+                                            :class="s.jk === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'"
+                                            x-text="s.jk === 'L' ? 'Laki-laki' : 'Perempuan'">
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100" x-text="s.kelas"></span>
+                                    </td>
+                                    <td class="p-4 text-slate-500" x-text="s.kelasAsal"></td>
+                                    <td class="p-4 pr-6 text-right space-x-2">
+                                        <button @click="openModalStudent(s)" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                                        <button @click="deleteStudent(s.id)" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="filteredStudents.length === 0">
+                                <td colspan="8" class="p-8 text-center text-slate-400">Tidak ada data siswa ditemukan.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 4: INPUT ABSENSI ================= -->
+        <section x-show="activeTab === 'absensi'" x-cloak class="space-y-6">
+            <!-- Selector Header -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Pilih Kelas</label>
+                    <select x-model="absensiSelectedClass" @change="loadAbsensiData()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">-- Pilih Kelas --</option>
+                        <template x-for="k in classes" :key="k.id">
+                            <option :value="k.nama" x-text="k.nama"></option>
+                        </template>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Tanggal Absensi</label>
+                    <input type="date" x-model="absensiDate" @change="loadAbsensiData()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <button @click="saveAbsensi()" :disabled="!absensiSelectedClass || absensiStudents.length === 0" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 shadow-sm transition">
+                        <i data-lucide="save" class="w-4 h-4"></i> Simpan Absensi
+                    </button>
+                </div>
+            </div>
+
+            <!-- Student Absensi List -->
+            <div x-show="absensiSelectedClass" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                    <h4 class="font-bold text-slate-700 text-sm">
+                        Daftar Siswa Kelas: <span class="text-indigo-600" x-text="absensiSelectedClass"></span>
+                    </h4>
+                    <!-- Quick Mark All -->
+                    <div class="flex gap-2">
+                        <button @click="setAllAbsensi('Hadir')" class="px-2.5 py-1 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-medium hover:bg-emerald-100">Set Semua Hadir</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead class="bg-slate-100/70 text-slate-700 font-semibold">
+                            <tr>
+                                <th class="p-4 pl-6">No</th>
+                                <th class="p-4">NISN / Nama</th>
+                                <th class="p-4 text-center">JK</th>
+                                <th class="p-4">Status Absensi</th>
+                                <th class="p-4 pr-6">Keterangan (Wajib jika Ijin)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template x-for="(st, idx) in absensiStudents" :key="st.id">
+                                <tr class="hover:bg-slate-50/80 transition">
+                                    <td class="p-4 pl-6 font-medium text-slate-400" x-text="idx + 1"></td>
+                                    <td class="p-4">
+                                        <div class="font-semibold text-slate-800" x-text="st.nama"></div>
+                                        <div class="text-xs text-slate-400 font-mono" x-text="'NISN: ' + st.nisn"></div>
+                                    </td>
+                                    <td class="p-4 text-center">
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold"
+                                            :class="st.jk === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'"
+                                            x-text="st.jk">
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <div class="flex items-center gap-3">
+                                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                                <input type="radio" :name="'status-'+st.id" value="Hadir" x-model="st.status" class="text-emerald-600 focus:ring-emerald-500">
+                                                <span class="text-xs font-semibold" :class="st.status === 'Hadir' ? 'text-emerald-700' : 'text-slate-600'">Hadir</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                                <input type="radio" :name="'status-'+st.id" value="Sakit" x-model="st.status" class="text-amber-600 focus:ring-amber-500">
+                                                <span class="text-xs font-semibold" :class="st.status === 'Sakit' ? 'text-amber-700' : 'text-slate-600'">Sakit</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                                <input type="radio" :name="'status-'+st.id" value="Ijin" x-model="st.status" class="text-blue-600 focus:ring-blue-500">
+                                                <span class="text-xs font-semibold" :class="st.status === 'Ijin' ? 'text-blue-700' : 'text-slate-600'">Ijin</span>
+                                            </label>
+                                        </div>
+                                    </td>
+                                    <td class="p-4 pr-6">
+                                        <input type="text" x-model="st.keterangan" :placeholder="st.status === 'Ijin' ? 'Alasan Ijin...' : 'Keterangan tambahan (opsional)'" :required="st.status === 'Ijin'" class="w-full px-3 py-1.5 rounded-lg border text-xs focus:outline-none transition" :class="st.status === 'Ijin' && !st.keterangan ? 'border-rose-400 focus:ring-2 focus:ring-rose-500 bg-rose-50/30' : 'border-slate-200 focus:ring-2 focus:ring-indigo-500'">
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="absensiStudents.length === 0">
+                                <td colspan="5" class="p-8 text-center text-slate-400">Tidak ada siswa di kelas ini.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 5: LAPORAN ================= -->
+        <section x-show="activeTab === 'laporan'" x-cloak class="space-y-6">
+            <!-- Filter Laporan -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 no-print">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Tipe Laporan</label>
+                        <select x-model="laporanType" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+                            <option value="harian">Laporan Harian</option>
+                            <option value="bulanan">Laporan Bulanan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Pilih Kelas</label>
+                        <select x-model="laporanClass" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+                            <option value="">Semua Kelas</option>
+                            <template x-for="k in classes" :key="k.id">
+                                <option :value="k.nama" x-text="k.nama"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div x-show="laporanType === 'harian'">
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Tanggal</label>
+                        <input type="date" x-model="laporanDate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+                    </div>
+                    <div x-show="laporanType === 'bulanan'">
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Bulan & Tahun</label>
+                        <input type="month" x-model="laporanMonth" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+                    </div>
+                    <div class="flex gap-2">
+                        <button @click="exportExcelLaporan()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> Excel
+                        </button>
+                        <button @click="printLaporan()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak / PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Print Area Header -->
+            <div class="hidden print-only mb-6 text-center">
+                <h1 class="text-2xl font-bold text-black">LAPORAN ABSENSI SISWA DIGITAL</h1>
+                <p class="text-sm text-gray-600" x-text="laporanType === 'harian' ? 'Tanggal: ' + laporanDate : 'Bulan: ' + laporanMonth"></p>
+                <p class="text-sm text-gray-600" x-text="'Kelas: ' + (laporanClass || 'Semua Kelas')"></p>
+                <hr class="my-4 border-black">
+            </div>
+
+            <!-- Laporan Result Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead class="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-4 pl-6">No</th>
+                                <th class="p-4">Tanggal</th>
+                                <th class="p-4">NISN / Nama</th>
+                                <th class="p-4 text-center">JK</th>
+                                <th class="p-4">Kelas</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 pr-6">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template x-for="(rep, idx) in getFilteredLaporan()" :key="idx">
+                                <tr class="hover:bg-slate-50/80 transition">
+                                    <td class="p-4 pl-6 font-medium text-slate-400" x-text="idx + 1"></td>
+                                    <td class="p-4 font-mono text-xs" x-text="rep.date"></td>
+                                    <td class="p-4">
+                                        <div class="font-semibold text-slate-800" x-text="rep.studentName"></div>
+                                        <div class="text-xs text-slate-400 font-mono" x-text="rep.nisn"></div>
+                                    </td>
+                                    <td class="p-4 text-center font-bold text-xs" x-text="rep.jk || 'L'"></td>
+                                    <td class="p-4" x-text="rep.className"></td>
+                                    <td class="p-4">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                                            :class="{
+                                                'bg-emerald-100 text-emerald-800': rep.status === 'Hadir',
+                                                'bg-amber-100 text-amber-800': rep.status === 'Sakit',
+                                                'bg-blue-100 text-blue-800': rep.status === 'Ijin'
+                                            }" x-text="rep.status">
+                                        </span>
+                                    </td>
+                                    <td class="p-4 pr-6 text-slate-500 text-xs" x-text="rep.keterangan || '-'"></td>
+                                </tr>
+                            </template>
+                            <tr x-show="getFilteredLaporan().length === 0">
+                                <td colspan="7" class="p-8 text-center text-slate-400">Tidak ada data absensi sesuai filter.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= MODAL KELAS ================= -->
+        <div x-show="modalClassOpen" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print" x-cloak>
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <h3 class="font-bold text-slate-800 text-lg" x-text="editingClass ? 'Edit Kelas' : 'Tambah Kelas'"></h3>
+                <form @submit.prevent="saveClass()" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Kelas</label>
+                        <input type="text" x-model="formClass.nama" required placeholder="Contoh: X IPA 1" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Wali Kelas</label>
+                        <input type="text" x-model="formClass.wali" placeholder="Nama Guru Wali Kelas" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="modalClassOpen = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                        <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-xl hover:bg-indigo-700">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ================= MODAL SISWA ================= -->
+        <div x-show="modalStudentOpen" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print" x-cloak>
+            <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                <h3 class="font-bold text-slate-800 text-lg" x-text="editingStudent ? 'Edit Siswa' : 'Tambah Siswa'"></h3>
+                <form @submit.prevent="saveStudent()" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">NIPD</label>
+                            <input type="text" x-model="formStudent.nipd" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">NISN</label>
+                            <input type="text" x-model="formStudent.nisn" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Siswa</label>
+                        <input type="text" x-model="formStudent.nama" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin</label>
+                        <select x-model="formStudent.jk" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="L">Laki-laki (L)</option>
+                            <option value="P">Perempuan (P)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas Saat Ini</label>
+                            <select x-model="formStudent.kelas" @change="onKelasChange()" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="">Pilih Kelas</option>
+                                <template x-for="k in classes" :key="k.id">
+                                    <option :value="k.nama" x-text="k.nama"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas Asal (Otomatis)</label>
+                            <input type="text" x-model="formStudent.kelasAsal" readonly class="w-full px-3 py-2 border border-slate-200 bg-slate-100 text-slate-500 rounded-xl text-sm focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="modalStudentOpen = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                        <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-xl hover:bg-indigo-700">Simpan Data</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ================= MODAL IMPORT EXCEL ================= -->
+        <div x-show="modalImportOpen" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print" x-cloak>
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h3 class="font-bold text-slate-800 text-lg">Import Siswa Dari Excel</h3>
+                    <button @click="modalImportOpen = false" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Template Download Card -->
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-indigo-950 text-xs">Belum Punya Format Excel?</p>
+                        <p class="text-[11px] text-indigo-700">Unduh template standar import siswa</p>
+                    </div>
+                    <button @click="downloadTemplateExcel()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Format
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Berkas Excel (.xlsx / .xls)</label>
+                    <input type="file" @change="handleExcelImport" accept=".xlsx, .xls" class="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                </div>
+
+                <div class="text-[11px] text-slate-400">
+                    <p class="font-semibold text-slate-500 mb-1">Header kolom Excel yang didukung:</p>
+                    <p class="font-mono bg-slate-100 p-2 rounded border border-slate-200">NIPD | NISN | Nama | Jenis Kelamin | Kelas | Kelas Asal</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="modalImportOpen = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        function absensiApp() {
+            return {
+                sidebarOpen: false,
+                activeTab: 'dashboard',
+                currentTime: '',
+                currentDate: '',
+
+                // Core Data Structures
+                classes: [],
+                students: [],
+                attendanceRecords: [],
+
+                // Modals
+                modalClassOpen: false,
+                editingClass: null,
+                formClass: { nama: '', wali: '' },
+
+                modalStudentOpen: false,
+                editingStudent: null,
+                formStudent: { nipd: '', nisn: '', nama: '', jk: 'L', kelas: '', kelasAsal: '' },
+
+                modalImportOpen: false,
+
+                // Filter & Absensi Temp
+                searchStudent: '',
+                filterClassStudent: '',
+                absensiSelectedClass: '',
+                absensiDate: new Date().toISOString().split('T')[0],
+                absensiStudents: [],
+
+                // Laporan Filter
+                laporanType: 'harian',
+                laporanClass: '',
+                laporanDate: new Date().toISOString().split('T')[0],
+                laporanMonth: new Date().toISOString().slice(0, 7),
+
+                // Stats
+                todayStats: { hadir: 0, sakit: 0, izin: 0 },
+                pieChartObj: null,
+                barChartObj: null,
+
+                initApp() {
+                    this.updateClock();
+                    setInterval(() => this.updateClock(), 1000);
+
+                    this.loadInitialData();
+
+                    this.$nextTick(() => { lucide.createIcons(); });
+
+                    this.$watch('activeTab', (val) => {
+                        this.$nextTick(() => { 
+                            lucide.createIcons();
+                            if(val === 'dashboard') this.renderCharts();
+                        });
+                    });
+
+                    setTimeout(() => this.renderCharts(), 200);
+                },
+
+                updateClock() {
+                    const now = new Date();
+                    this.currentTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    this.currentDate = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                },
+
+                getTabTitle() {
+                    const titles = {
+                        dashboard: 'Dashboard Utama',
+                        kelas: 'Kelola Data Kelas',
+                        siswa: 'Kelola Data Siswa',
+                        absensi: 'Input Absensi Siswa',
+                        laporan: 'Laporan Absensi'
+                    };
+                    return titles[this.activeTab] || 'EduAbsensi';
+                },
+
+                loadInitialData() {
+                    const savedClasses = localStorage.getItem('ea_classes');
+                    const savedStudents = localStorage.getItem('ea_students');
+                    const savedAttendance = localStorage.getItem('ea_attendance');
+
+                    this.classes = savedClasses ? JSON.parse(savedClasses) : [
+                        { id: 1, nama: 'X IPA 1', wali: 'Dra. Siti Aminah' },
+                        { id: 2, nama: 'X IPS 1', wali: 'Budi Santoso, S.Pd' }
+                    ];
+
+                    this.students = savedStudents ? JSON.parse(savedStudents) : [
+                        { id: 1, nipd: '1001', nisn: '0051234561', nama: 'Ahmad Rizky', jk: 'L', kelas: 'X IPA 1', kelasAsal: 'SMP Negeri 1' },
+                        { id: 2, nipd: '1002', nisn: '0051234562', nama: 'Siti Nurhaliza', jk: 'P', kelas: 'X IPA 1', kelasAsal: 'SMP Negeri 1' },
+                        { id: 3, nipd: '1003', nisn: '0051234563', nama: 'Budi Pratama', jk: 'L', kelas: 'X IPS 1', kelasAsal: 'SMP Swasta 2' }
+                    ];
+
+                    this.attendanceRecords = savedAttendance ? JSON.parse(savedAttendance) : [];
+                    this.calculateTodayStats();
+                },
+
+                saveToStorage() {
+                    localStorage.setItem('ea_classes', JSON.stringify(this.classes));
+                    localStorage.setItem('ea_students', JSON.stringify(this.students));
+                    localStorage.setItem('ea_attendance', JSON.stringify(this.attendanceRecords));
+                    this.calculateTodayStats();
+                },
+
+                getGenderStatsText() {
+                    const l = this.students.filter(s => s.jk === 'L').length;
+                    const p = this.students.filter(s => s.jk === 'P').length;
+                    return `L: ${l} | P: ${p}`;
+                },
+
+                // CRUD Kelas
+                openModalClass(item = null) {
+                    this.editingClass = item;
+                    this.formClass = item ? { ...item } : { nama: '', wali: '' };
+                    this.modalClassOpen = true;
+                },
+                saveClass() {
+                    if (this.editingClass) {
+                        const idx = this.classes.findIndex(c => c.id === this.editingClass.id);
+                        if (idx !== -1) this.classes[idx] = { ...this.formClass, id: this.editingClass.id };
+                    } else {
+                        this.classes.push({ id: Date.now(), ...this.formClass });
+                    }
+                    this.saveToStorage();
+                    this.modalClassOpen = false;
+                },
+                deleteClass(id) {
+                    if (confirm('Yakin ingin menghapus kelas ini?')) {
+                        this.classes = this.classes.filter(c => c.id !== id);
+                        this.saveToStorage();
+                    }
+                },
+                getStudentCountByClass(className) {
+                    return this.students.filter(s => s.kelas === className).length;
+                },
+
+                // CRUD Siswa
+                get filteredStudents() {
+                    return this.students.filter(s => {
+                        const matchQuery = s.nama.toLowerCase().includes(this.searchStudent.toLowerCase()) || 
+                                           s.nipd.includes(this.searchStudent) || 
+                                           s.nisn.includes(this.searchStudent);
+                        const matchClass = this.filterClassStudent ? s.kelas === this.filterClassStudent : true;
+                        return matchQuery && matchClass;
+                    });
+                },
+                openModalStudent(item = null) {
+                    this.editingStudent = item;
+                    this.formStudent = item ? { ...item } : { nipd: '', nisn: '', nama: '', jk: 'L', kelas: '', kelasAsal: '' };
+                    this.modalStudentOpen = true;
+                },
+                onKelasChange() {
+                    if(!this.editingStudent && this.formStudent.kelas) {
+                        this.formStudent.kelasAsal = this.formStudent.kelas;
+                    }
+                },
+                saveStudent() {
+                    if (this.editingStudent) {
+                        const idx = this.students.findIndex(s => s.id === this.editingStudent.id);
+                        if (idx !== -1) this.students[idx] = { ...this.formStudent, id: this.editingStudent.id };
+                    } else {
+                        this.students.push({ id: Date.now(), ...this.formStudent });
+                    }
+                    this.saveToStorage();
+                    this.modalStudentOpen = false;
+                },
+                deleteStudent(id) {
+                    if (confirm('Yakin ingin menghapus data siswa ini?')) {
+                        this.students = this.students.filter(s => s.id !== id);
+                        this.saveToStorage();
+                    }
+                },
+
+                // Download Template & Import Excel
+                downloadTemplateExcel() {
+                    const templateData = [
+                        { "NIPD": "1001", "NISN": "0051234561", "Nama": "Ahmad Rizky", "Jenis Kelamin": "L", "Kelas": "X IPA 1", "Kelas Asal": "SMP Negeri 1" },
+                        { "NIPD": "1002", "NISN": "0051234562", "Nama": "Siti Nurhaliza", "Jenis Kelamin": "P", "Kelas": "X IPA 1", "Kelas Asal": "SMP Negeri 1" },
+                        { "NIPD": "1003", "NISN": "0051234563", "Nama": "Budi Pratama", "Jenis Kelamin": "L", "Kelas": "X IPS 1", "Kelas Asal": "SMP Swasta 2" }
+                    ];
+
+                    const ws = XLSX.utils.json_to_sheet(templateData);
+                    ws['!cols'] = [{ wch: 15 }, { wch: 18 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 22 }];
+
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Data Siswa");
+                    XLSX.writeFile(wb, "Template_Import_Siswa.xlsx");
+                },
+
+                handleExcelImport(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        const bstr = evt.target.result;
+                        const workbook = XLSX.read(bstr, { type: 'binary' });
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        const data = XLSX.utils.sheet_to_json(worksheet);
+                        
+                        let importedCount = 0;
+                        data.forEach(row => {
+                            if (row.NIPD && row.Nama) {
+                                const rawJK = String(row['Jenis Kelamin'] || row.JK || row.jk || 'L').toUpperCase();
+                                const jkVal = (rawJK.includes('P') || rawJK.includes('PEREMPUAN')) ? 'P' : 'L';
+
+                                this.students.push({
+                                    id: Date.now() + Math.random(),
+                                    nipd: String(row.NIPD),
+                                    nisn: String(row.NISN || '-'),
+                                    nama: String(row.Nama),
+                                    jk: jkVal,
+                                    kelas: String(row.Kelas || 'Tanpa Kelas'),
+                                    kelasAsal: String(row['Kelas Asal'] || row.Kelas || '-')
+                                });
+                                importedCount++;
+                            }
+                        });
+                        this.saveToStorage();
+                        alert(`Berhasil mengimpor ${importedCount} data siswa!`);
+                        this.modalImportOpen = false;
+                    };
+                    reader.readAsBinaryString(file);
+                },
+
+                // Absensi Logic
+                loadAbsensiData() {
+                    if (!this.absensiSelectedClass) {
+                        this.absensiStudents = [];
+                        return;
+                    }
+                    const classStudents = this.students.filter(s => s.kelas === this.absensiSelectedClass);
+                    const existingRecord = this.attendanceRecords.find(r => r.date === this.absensiDate && r.className === this.absensiSelectedClass);
+
+                    this.absensiStudents = classStudents.map(st => {
+                        let currentStatus = 'Hadir';
+                        let currentNote = '';
+                        if (existingRecord) {
+                            const studentLog = existingRecord.logs.find(l => l.studentId === st.id);
+                            if (studentLog) {
+                                currentStatus = studentLog.status;
+                                currentNote = studentLog.keterangan || '';
+                            }
+                        }
+                        return {
+                            id: st.id,
+                            nisn: st.nisn,
+                            nama: st.nama,
+                            jk: st.jk,
+                            status: currentStatus,
+                            keterangan: currentNote
+                        };
+                    });
+                },
+                setAllAbsensi(status) {
+                    this.absensiStudents.forEach(s => s.status = status);
+                },
+                saveAbsensi() {
+                    const missingNote = this.absensiStudents.find(s => s.status === 'Ijin' && !s.keterangan.trim());
+                    if (missingNote) {
+                        alert(`Harap isi keterangan/alasan ijin untuk siswa: ${missingNote.nama}`);
+                        return;
+                    }
+
+                    const recordIndex = this.attendanceRecords.findIndex(r => r.date === this.absensiDate && r.className === this.absensiSelectedClass);
+                    const logsData = this.absensiStudents.map(s => ({
+                        studentId: s.id,
+                        studentName: s.nama,
+                        nisn: s.nisn,
+                        jk: s.jk,
+                        status: s.status,
+                        keterangan: s.keterangan
+                    }));
+
+                    if (recordIndex !== -1) {
+                        this.attendanceRecords[recordIndex].logs = logsData;
+                    } else {
+                        this.attendanceRecords.push({
+                            id: Date.now(),
+                            date: this.absensiDate,
+                            className: this.absensiSelectedClass,
+                            logs: logsData
+                        });
+                    }
+
+                    this.saveToStorage();
+                    alert('Data absensi berhasil disimpan!');
+                },
+
+                // Laporan Logic
+                getFilteredLaporan() {
+                    let results = [];
+                    this.attendanceRecords.forEach(rec => {
+                        let matchTime = false;
+                        if (this.laporanType === 'harian') {
+                            matchTime = rec.date === this.laporanDate;
+                        } else {
+                            matchTime = rec.date.startsWith(this.laporanMonth);
+                        }
+
+                        let matchClass = this.laporanClass ? rec.className === this.laporanClass : true;
+
+                        if (matchTime && matchClass) {
+                            rec.logs.forEach(log => {
+                                results.push({
+                                    date: rec.date,
+                                    className: rec.className,
+                                    studentName: log.studentName,
+                                    nisn: log.nisn,
+                                    jk: log.jk || 'L',
+                                    status: log.status,
+                                    keterangan: log.keterangan
+                                });
+                            });
+                        }
+                    });
+                    return results;
+                },
+
+                exportExcelLaporan() {
+                    const data = this.getFilteredLaporan().map((item, idx) => ({
+                        No: idx + 1,
+                        Tanggal: item.date,
+                        NISN: item.nisn,
+                        Nama: item.studentName,
+                        "Jenis Kelamin": item.jk === 'P' ? 'Perempuan' : 'Laki-laki',
+                        Kelas: item.className,
+                        Status: item.status,
+                        Keterangan: item.keterangan || '-'
+                    }));
+
+                    const worksheet = XLSX.utils.json_to_sheet(data);
+                    const workbook = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(workbook, worksheet, "Laporan Absensi");
+                    XLSX.writeFile(workbook, `Laporan_Absensi_${this.laporanType}_${new Date().toISOString().split('T')[0]}.xlsx`);
+                },
+
+                printLaporan() {
+                    window.print();
+                },
+
+                // Dashboard Charts & Stats Calculations
+                calculateTodayStats() {
+                    const today = new Date().toISOString().split('T')[0];
+                    let hadir = 0, sakit = 0, izin = 0;
+
+                    this.attendanceRecords.filter(r => r.date === today).forEach(r => {
+                        r.logs.forEach(l => {
+                            if (l.status === 'Hadir') hadir++;
+                            else if (l.status === 'Sakit') sakit++;
+                            else if (l.status === 'Ijin') izin++;
+                        });
+                    });
+
+                    this.todayStats = { hadir, sakit, izin };
+                },
+
+                renderCharts() {
+                    const today = new Date().toISOString().split('T')[0];
+                    const todayRecords = this.attendanceRecords.filter(r => r.date === today);
+
+                    // 1. Donut Chart
+                    const ctxPie = document.getElementById('todayAttendanceChart');
+                    if (ctxPie) {
+                        if (this.pieChartObj) this.pieChartObj.destroy();
+                        this.pieChartObj = new Chart(ctxPie, {
+                            type: 'doughnut',
+                            data: {
+                                labels: ['Hadir', 'Sakit', 'Ijin'],
+                                datasets: [{
+                                    data: [this.todayStats.hadir, this.todayStats.sakit, this.todayStats.izin],
+                                    backgroundColor: ['#10b981', '#f59e0b', '#3b82f6']
+                                }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false }
+                        });
+                    }
+
+                    // 2. Bar Chart Per Kelas
+                    const ctxBar = document.getElementById('classAttendanceChart');
+                    if (ctxBar) {
+                        if (this.barChartObj) this.barChartObj.destroy();
+                        const labels = this.classes.map(c => c.nama);
+                        const hadirData = labels.map(cName => {
+                            const rec = todayRecords.find(r => r.className === cName);
+                            return rec ? rec.logs.filter(l => l.status === 'Hadir').length : 0;
+                        });
+
+                        this.barChartObj = new Chart(ctxBar, {
+                            type: 'bar',
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    label: 'Siswa Hadir Hari Ini',
+                                    data: hadirData,
+                                    backgroundColor: '#6366f1'
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
